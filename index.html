@@ -339,10 +339,16 @@ $('enviar').onclick = async () => {
     'Egresos: ' + egr + (egr && $('detalle').value.trim() ? ' (' + $('detalle').value.trim() + ')' : '')].join('\n');
   $('abrirWa').href = 'https://wa.me/' + cfg.wa + '?text=' + encodeURIComponent(txt);
   // Copia al bot «Cuadre de Caja Patagonia», que lo cuadra contra Bsale. El vendedor no ve el resultado.
-  try { fetch('https://ntfy.sh/' + cfg.canal, { method: 'POST', keepalive: true, body: JSON.stringify({ suc: s, fecha: fecha, vendedor: nombre, debito: num($('dm').value), credito: num($('cm').value), transferencia: num($('tr').value), contado: num($('contado').value), egresos: egr, detalle: $('detalle').value.trim() }) }).catch(() => {}); } catch (e) {}
+  // Primero se asegura la copia al bot (espera hasta 6 s, reintenta una vez) y recién después abre WhatsApp:
+  // al saltar a WhatsApp el celular puede cortar un envío a medias.
+  const datosBot = JSON.stringify({ suc: s, fecha: fecha, vendedor: nombre, debito: num($('dm').value), credito: num($('cm').value), transferencia: num($('tr').value), contado: num($('contado').value), egresos: egr, detalle: $('detalle').value.trim() });
+  const alBot = () => Promise.race([fetch('https://ntfy.sh/' + cfg.canal, { method: 'POST', keepalive: true, body: datosBot }).then(r => r.ok), new Promise(r => setTimeout(() => r(false), 6000))]).catch(() => false);
+  $('enviar') && ($('enviar').disabled = true);
+  if (!(await alBot())) await alBot();
   $('listoTit').textContent = '¡Listo, ' + nombre.split(' ')[0] + '!';
   $('form').classList.add('hide'); $('barra').classList.add('hide'); $('listo').classList.remove('hide'); window.scrollTo(0, 0);
   $('abrirWa').click();
+  $('enviar') && ($('enviar').disabled = false);
 };
 
 // ----- app instalable -----
